@@ -1,0 +1,10 @@
+services:
+  - type: worker
+    name: eurusd-predictor
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python live_5min.py
+    envVars:
+      - key: TWELVE_DATA_API_KEY
+        sync: false
+    plan: free
