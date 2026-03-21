@@ -1,12 +1,12 @@
 services:
-  - type: worker
+  - type: web
     name: eurusd-predictor
     runtime: python
     pythonVersion: "3.10"
     buildCommand: |
       pip install --upgrade pip
       pip install -r requirements.txt
-    startCommand: python live_5min.py
+    startCommand: gunicorn app:app
     envVars:
       - key: TWELVE_DATA_API_KEY
         sync: false
