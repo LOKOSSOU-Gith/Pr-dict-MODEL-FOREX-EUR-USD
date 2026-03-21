@@ -6,6 +6,7 @@ import os
 
 class ForexPredictor:
     def __init__(self, n_estimators=100, max_depth=20):
+        # Modèle léger et rapide à entraîner: adapté à un worker / web service.
         self.model = RandomForestRegressor(
             n_estimators=n_estimators,
             max_depth=max_depth,
@@ -18,7 +19,8 @@ class ForexPredictor:
         """
         RandomForest est prêt à l'emploi
         """
-        print(f"✓ Modèle RandomForest prêt ({n_features} features)")
+        # Pas de build réel: on log juste pour confirmer la dimension d'entrée.
+        print(f"[OK] Modele RandomForest pret ({n_features} features)")
         return self.model
     
     def train(self, X_train, y_train, X_val, y_val, epochs=None, batch_size=None):
@@ -53,7 +55,7 @@ class ForexPredictor:
         """
         os.makedirs(filepath, exist_ok=True)
         joblib.dump(self.model, f'{filepath}/model.pkl')
-        print(f"✓ Modèle sauvegardé dans {filepath}")
+        print(f"[OK] Modele sauvegarde dans {filepath}")
     
     def load(self, filepath='models/forex_predictor'):
         """
@@ -63,7 +65,7 @@ class ForexPredictor:
         if os.path.exists(model_path):
             self.model = joblib.load(model_path)
             self.is_trained = True
-            print(f"✓ Modèle chargé depuis {filepath}")
+            print(f"[OK] Modele charge depuis {filepath}")
             return True
         return False
     

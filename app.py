@@ -3,7 +3,7 @@ import time
 import logging
 import threading
 from datetime import datetime
-from flask import Flask, render_template, jsonify
+from flask import Flask, jsonify
 import numpy as np
 from data_fetcher import TwelveDataClient
 from feature_engineer import FeatureEngineer
@@ -13,6 +13,9 @@ import joblib
 app = Flask(__name__)
 
 # Configuration du logging
+# Le log est visible:
+# - dans la console Render
+# - et dans le fichier live_5min.log (utile en local)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -25,9 +28,12 @@ logger = logging.getLogger(__name__)
 
 class LiveTraderDashboard:
     def __init__(self, symbol="EUR/USD", prediction_minutes=5):
+        # Configuration "métier"
         self.symbol = symbol
         self.interval = "5min"
         self.prediction_minutes = prediction_minutes
+
+        # Etat runtime (utilisé par le dashboard)
         self.last_prediction = None
         self.last_training_time = None
         self.best_error = float('inf')
@@ -37,6 +43,7 @@ class LiveTraderDashboard:
         self.is_running = False
         self.thread = None
         
+        # Chargement du FeatureEngineer (scalers + logique indicateurs)
         if os.path.exists('models_5min/feature_engineer.pkl'):
             self.engineer = joblib.load('models_5min/feature_engineer.pkl')
             logger.info("[OK] Feature engineer charge")
@@ -44,6 +51,7 @@ class LiveTraderDashboard:
             self.engineer = FeatureEngineer()
             logger.info("[OK] Nouveau feature engineer cree")
         
+        # Chargement du modèle si déjà entraîné
         self.predictor = ForexPredictor(n_estimators=100, max_depth=20)
         if os.path.exists('models_5min/forex_predictor/model.pkl'):
             self.predictor.load('models_5min/forex_predictor')
@@ -52,6 +60,11 @@ class LiveTraderDashboard:
             logger.info("[!] Aucun modele trouve, entrainement necessaire")
     
     def train_model(self):
+        # Entraînement complet:
+        # - fetch 5min
+        # - feature engineering + scaling
+        # - fit RandomForest
+        # - mesure MAE en pips
         logger.info("ENTRAINEMENT EN COURS...")
         
         try:
@@ -115,6 +128,11 @@ class LiveTraderDashboard:
             return False
     
     def predict_next(self):
+        # Prédiction ponctuelle:
+        # - fetch dernières bougies 5min
+        # - re-calcul indicateurs
+        # - scale avec le scaler déjà fit
+        # - predict 1 step (horizon 5min)
         try:
             api_key = os.getenv('TWELVE_DATA_API_KEY')
             if not api_key:
@@ -199,12 +217,17 @@ class LiveTraderDashboard:
             return None
     
     def should_retrain(self):
+        # On ré-entraine toutes les 30 minutes (pour rester proche du marché)
         if self.last_training_time is None:
             return True
         minutes_since = (datetime.now() - self.last_training_time).total_seconds() / 60
         return minutes_since > 30
     
     def auto_predict_loop(self):
+        # Boucle background:
+        # - ré-entraine si besoin
+        # - génère une prédiction
+        # - dort 5 minutes
         self.is_running = True
         logger.info("BOUCLE AUTO DEMARREE")
         
@@ -224,6 +247,7 @@ class LiveTraderDashboard:
                 time.sleep(60)
     
     def start_auto(self):
+        # Démarre le thread en arrière-plan (si pas déjà lancé)
         if not self.predictor.is_trained:
             logger.info("Premier entrainement...")
             self.train_model()
@@ -550,10 +574,12 @@ HTML_TEMPLATE = '''
 
 @app.route('/')
 def home():
+    # Page du tableau de bord (HTML + JS)
     return HTML_TEMPLATE
 
 @app.route('/api/status')
 def status():
+    # API de statut: utilisée par le JS pour rafraîchir l'UI
     return jsonify({
         'model_trained': trader.predictor.is_trained,
         'last_training': trader.last_training_time.strftime('%H:%M:%S') if trader.last_training_time else None,
@@ -566,6 +592,7 @@ def status():
 
 @app.route('/api/predict')
 def predict():
+    # Force une prédiction immédiate (bouton "Prédire maintenant")
     if trader.should_retrain():
         logger.info("Reentrainement automatique...")
         trader.train_model()
@@ -579,6 +606,7 @@ def predict():
 
 @app.route('/api/train')
 def train():
+    # Force un entraînement immédiat (bouton "Entraîner")
     success = trader.train_model()
     return jsonify({'success': success})
 

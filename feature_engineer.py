@@ -12,47 +12,49 @@ class FeatureEngineer:
         """
         Ajoute des indicateurs techniques
         """
+        # Important: on travaille sur une copie pour éviter les effets de bord
+        # et les warnings Pandas (Copy-on-Write / chained assignment).
         df = df.copy()
         
         # Moving Averages
-        df['sma_20'] = df['close'].rolling(window=20).mean()
-        df['sma_50'] = df['close'].rolling(window=50).mean()
-        df['ema_12'] = df['close'].ewm(span=12).mean()
-        df['ema_26'] = df['close'].ewm(span=26).mean()
+        df.loc[:, 'sma_20'] = df['close'].rolling(window=20).mean()
+        df.loc[:, 'sma_50'] = df['close'].rolling(window=50).mean()
+        df.loc[:, 'ema_12'] = df['close'].ewm(span=12).mean()
+        df.loc[:, 'ema_26'] = df['close'].ewm(span=26).mean()
         
         # MACD
-        df['macd'] = df['ema_12'] - df['ema_26']
-        df['macd_signal'] = df['macd'].ewm(span=9).mean()
-        df['macd_histogram'] = df['macd'] - df['macd_signal']
+        df.loc[:, 'macd'] = df['ema_12'] - df['ema_26']
+        df.loc[:, 'macd_signal'] = df['macd'].ewm(span=9).mean()
+        df.loc[:, 'macd_histogram'] = df['macd'] - df['macd_signal']
         
         # RSI
         delta = df['close'].diff()
         gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
         loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
         rs = gain / loss
-        df['rsi'] = 100 - (100 / (1 + rs))
+        df.loc[:, 'rsi'] = 100 - (100 / (1 + rs))
         
         # Bollinger Bands
-        df['bb_middle'] = df['close'].rolling(window=20).mean()
+        df.loc[:, 'bb_middle'] = df['close'].rolling(window=20).mean()
         bb_std = df['close'].rolling(window=20).std()
-        df['bb_upper'] = df['bb_middle'] + (bb_std * 2)
-        df['bb_lower'] = df['bb_middle'] - (bb_std * 2)
-        df['bb_width'] = (df['bb_upper'] - df['bb_lower']) / df['bb_middle']
-        df['bb_position'] = (df['close'] - df['bb_lower']) / (df['bb_upper'] - df['bb_lower'])
+        df.loc[:, 'bb_upper'] = df['bb_middle'] + (bb_std * 2)
+        df.loc[:, 'bb_lower'] = df['bb_middle'] - (bb_std * 2)
+        df.loc[:, 'bb_width'] = (df['bb_upper'] - df['bb_lower']) / df['bb_middle']
+        df.loc[:, 'bb_position'] = (df['close'] - df['bb_lower']) / (df['bb_upper'] - df['bb_lower'])
         
         # Volatility
-        df['returns'] = df['close'].pct_change()
-        df['volatility'] = df['returns'].rolling(window=20).std()
+        df.loc[:, 'returns'] = df['close'].pct_change()
+        df.loc[:, 'volatility'] = df['returns'].rolling(window=20).std()
         
         # Price features
-        df['high_low_pct'] = (df['high'] - df['low']) / df['low']
-        df['close_open_pct'] = (df['close'] - df['open']) / df['open']
+        df.loc[:, 'high_low_pct'] = (df['high'] - df['low']) / df['low']
+        df.loc[:, 'close_open_pct'] = (df['close'] - df['open']) / df['open']
         
         # Lag features
         for i in range(1, 6):
-            df[f'close_lag_{i}'] = df['close'].shift(i)
+            df.loc[:, f'close_lag_{i}'] = df['close'].shift(i)
             if 'volume' in df.columns:
-                df[f'volume_lag_{i}'] = df['volume'].shift(i)
+                df.loc[:, f'volume_lag_{i}'] = df['volume'].shift(i)
         
         return df
     
